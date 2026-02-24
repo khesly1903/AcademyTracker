@@ -1,0 +1,228 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  admin
+  instructor
+  parent
+  student
+}
+
+enum StudentType {
+  CHILD
+  ADULT
+}
+
+enum RelationshipType {
+  mother
+  father
+  guardian
+  emergency
+  relative
+  spouse
+}
+
+enum AttendanceStatus {
+  present
+  absent
+  late
+  excused
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String?
+  role         Role
+  isActive     Boolean   @default(true)
+
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  admin          Admin?
+  instructor     Instructor?
+  studentContact StudentContact?
+  student        Student?
+}
+
+model Admin {
+  id        String    @id @default(uuid())
+  userId    String    @unique
+  user      User      @relation(fields: [userId], references: [id])
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+}
+
+model Instructor {
+  id        String    @id @default(uuid())
+  userId    String    @unique
+  user      User      @relation(fields: [userId], references: [id])
+
+  name      String
+  surname   String
+  phone     String?
+  email     String?
+
+  programs  Program[] @relation("ProgramInstructors")
+  sessions  Session[]
+  attendedRows Attendance[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+}
+
+model Student {
+  id          String      @id @default(uuid())
+  studentType StudentType
+  name        String
+  surname     String
+  birthDate   DateTime?
+  gender      String?
+  phone       String?
+
+  userId      String?     @unique
+  user        User?       @relation(fields: [userId], references: [id])
+
+  contacts    StudentContact[]
+  enrollments Enrollment[]
+  attendances Attendance[]
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+}
+
+model StudentContact {
+  id               String           @id @default(uuid())
+  studentId        String
+  student          Student          @relation(fields: [studentId], references: [id])
+
+  userId           String?          @unique
+  user             User?            @relation(fields: [userId], references: [id])
+
+  name             String
+  surname          String
+  phone            String?
+  email            String?
+
+  relationshipType RelationshipType
+  isPrimary        Boolean          @default(false)
+  isEmergency      Boolean          @default(false)
+  canPickupStudent Boolean          @default(false)
+  legalGuardian    Boolean          @default(false)
+  priority         Int              @default(0)
+  notes            String?
+
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  deletedAt        DateTime?
+}
+
+model Program {
+  id          String   @id @default(uuid())
+  name        String
+  type        String
+  description String?
+  startDate   DateTime?
+  endDate     DateTime?
+  duration    Int?     // duration in minutes or hours
+  minAge      Int?
+  maxAge      Int?
+  difficulty  String?
+  capacity    Int?
+
+  instructors Instructor[] @relation("ProgramInstructors")
+  sessions    Session[]
+  enrollments Enrollment[]
+  
+  // Implicit M-N relationships for skills
+  prerequisites Skill[] @relation("ProgramPrerequisites")
+  taughtSkills  Skill[] @relation("ProgramTaughtSkills")
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+}
+
+model Session {
+  id                 String    @id @default(uuid())
+  programId          String
+  program            Program   @relation(fields: [programId], references: [id])
+
+  instructorId       String?
+  instructor         Instructor? @relation(fields: [instructorId], references: [id])
+
+  date               DateTime
+  startTime          String?   // e.g. "14:00"
+  endTime            String?   // e.g. "15:30"
+  type               String?   // e.g. class, make-up class, event
+  location           String?
+  room               String?
+  isCancelled        Boolean   @default(false)
+
+  makeupForSessionId String?   @unique
+  makeupForSession   Session?  @relation("MakeUpSession", fields: [makeupForSessionId], references: [id])
+  makeupSession      Session?  @relation("MakeUpSession")
+
+  notes              String?
+
+  attendances        Attendance[]
+
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+}
+
+model Enrollment {
+  id        String   @id @default(uuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id])
+
+  programId String
+  program   Program  @relation(fields: [programId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+}
+
+model Attendance {
+  id                    String           @id @default(uuid())
+  studentId             String
+  student               Student          @relation(fields: [studentId], references: [id])
+
+  sessionId             String
+  session               Session          @relation(fields: [sessionId], references: [id])
+
+  status                AttendanceStatus
+  checkedByInstructorId String?
+  instructor            Instructor?      @relation(fields: [checkedByInstructorId], references: [id])
+  
+  notes                 String?
+
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  deletedAt             DateTime?
+}
+
+model Skill {
+  id                   String    @id @default(uuid())
+  name                 String
+  description          String?
+
+  programsRequirement  Program[] @relation("ProgramPrerequisites")
+  programsTaught       Program[] @relation("ProgramTaughtSkills")
+
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
+}
